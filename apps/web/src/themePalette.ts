@@ -463,10 +463,10 @@ function legacyThemeMode(theme: ThemePreference): ThemeAppearance | null {
   return theme === LEGACY_T3_CHAT_DARK_THEME_ID ? "dark" : null;
 }
 
-// index.css paints the light bubble a step darker than the shared palette mobile uses.
+// Keep the contrast solver aligned with the web canvas and user messages.
 const STANDARD_WEB_PAINTED_COLORS: Record<ThemeAppearance, Partial<ThemeColors>> = {
-  light: { messageSurface: "#ebebed" },
-  dark: { canvas: "#000000", messageSurface: "#1e1e1e" },
+  light: { canvas: "#ffffff", messageSurface: "#ebebed" },
+  dark: { canvas: "#1e1e1e", messageSurface: "#303033" },
 };
 
 /** The standard theme as index.css paints it, for solves that measure the page. */

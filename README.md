@@ -9,11 +9,11 @@ Ray Workbench puts a multi-agent dashboard above the chat. Open **Agents** to se
 - **Active** includes work in progress, connection attempts, waits and threads with running subagents.
 - **Ready** shows threads with no current work or pending request.
 
-Counts refer to threads. The dashboard groups subagents under their parent. It can be collapsed to a single toolbar, and the expanded state is remembered separately on small and large screens. The web UI uses the existing server, permissions, provider integrations and terminal.
+Counts refer to threads. The dashboard groups subagents under their parent. It starts as a compact toolbar and remembers its expanded state separately on small and large screens. The standard light and dark themes use neutral editor surfaces and blue selection states. The web UI uses the existing server, permissions, provider integrations and terminal.
 
 ## Try the frontend
 
-This branch is a development preview. The full application build and live provider integration still need verification. The native mobile apps and the desktop host are unchanged.
+This branch customizes the web client. The native mobile apps and the desktop host are unchanged. To use a local agent, install its CLI, sign in and make sure the server can find it on the PATH. See the setup guides for [Codex](https://t3.codes/docs/providers-codex) and [Claude Code](https://t3.codes/docs/providers-claude).
 
 Install [Vite+](https://viteplus.dev/guide/) and use a fresh checkout. On Windows, `core.longpaths` allows Git to check out the longest paths.
 
