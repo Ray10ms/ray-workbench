@@ -389,6 +389,7 @@ import { ProviderSubagentBar } from "./chat/ProviderSubagentBar";
 import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
+import { AgentWorkbench } from "./workbench/AgentWorkbench";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -4235,6 +4236,26 @@ export default function ChatView(props: ChatViewProps) {
               {...(threadFindEnabled ? { onFindInThread: openThreadFindStable } : {})}
             />
           </header>
+        )}
+
+        {!embedded && !poppedOut && (
+          <AgentWorkbench
+            activeKey={activeThreadKey}
+            compact={isMobileViewport}
+            filesAvailable={activeProject !== null && activeThreadRef !== null}
+            diffAvailable={diffAvailable && activeThreadRef !== null}
+            terminalAvailable={panelToggleControlProps.terminalAvailable}
+            filesOpen={activeRightPanelSurface?.kind === "files"}
+            diffOpen={diffOpen}
+            terminalOpen={terminalUiState.terminalOpen}
+            onFiles={
+              activeRightPanelSurface?.kind === "files"
+                ? toggleRightPanelStable
+                : addFilesSurfaceStable
+            }
+            onChanges={diffOpen ? toggleRightPanelStable : addDiffSurfaceStable}
+            onTerminal={toggleTerminalVisibilityStable}
+          />
         )}
 
         <div className="relative flex min-h-0 min-w-0 flex-1">
