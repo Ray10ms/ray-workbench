@@ -3,6 +3,7 @@ import { contextMenuSourceOf } from "../contextMenuSource";
 import { workspaceAreaProps } from "../lib/workspaceFocus";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { mSource, msg, T, useGT, useMessages, type M } from "gt-react";
+import { DockedEditor } from "./workbench/WorkbenchNavigation";
 import {
   isAtomCommandInterrupted,
   executeAtomQuery,
@@ -1513,6 +1514,16 @@ interface ThreadTerminalDrawerProps {
 }
 
 function FloatingTerminalToolbar({ children }: { children: ReactNode }) {
+  const gt = useGT();
+  const docked = useContext(DockedEditor);
+  if (docked) {
+    return (
+      <div className="flex h-8 shrink-0 items-center gap-1 border-b border-border bg-sidebar px-2">
+        <span className="mr-auto px-1 text-xs font-medium">{gt`Terminal`}</span>
+        {children}
+      </div>
+    );
+  }
   return (
     <div className="pointer-events-none absolute right-2 top-2 z-20">
       <div className="pointer-events-auto inline-flex items-center overflow-hidden rounded-md border border-border/80 bg-background shadow-xs">

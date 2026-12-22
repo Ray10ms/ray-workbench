@@ -17,6 +17,7 @@ type ChatRightPanelProps = Omit<
 > & {
   readonly threadRef: ScopedThreadRef;
   readonly sheet: boolean;
+  readonly docked?: boolean;
   readonly maximized: boolean;
   readonly workspaceLayoutElement: HTMLElement | null;
   readonly widthStorageKey: string | undefined;
@@ -33,6 +34,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
   const {
     threadRef,
     sheet,
+    docked,
     workspaceLayoutElement,
     widthStorageKey,
     sheetAnimationDurationMs,
@@ -42,6 +44,7 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     ...tabs
   } = props;
   const inlineSize = usePreviewPanelInlineSize({
+    enabled: !docked && !sheet,
     container: workspaceLayoutElement,
     widthStorageKey,
   });
@@ -52,7 +55,8 @@ export function ChatRightPanel(props: ChatRightPanelProps) {
     return (
       <RightPanelTabs
         {...tabs}
-        mode="inline"
+        mode={docked ? "embedded" : "inline"}
+        {...(docked ? { layoutControls } : {})}
         maximized={maximized}
         inlineSize={inlineSize}
         previewSessions={previewState.sessions}

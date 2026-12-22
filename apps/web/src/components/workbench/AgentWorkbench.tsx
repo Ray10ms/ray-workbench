@@ -15,7 +15,7 @@ import type { AgentRow } from "./agentRows";
 export function AgentWorkbench({ compact, ...tools }: WorkbenchTools & { compact: boolean }) {
   const router = useRouter();
   const [expanded, setExpanded] = useLocalStorage(
-    compact ? "ray:agents:compact" : "ray:agents:desktop",
+    compact ? "ray:agents:compact" : tools.chatFocused ? "ray:agents:chat" : "ray:agents:desktop",
     false,
     Schema.Boolean,
   );

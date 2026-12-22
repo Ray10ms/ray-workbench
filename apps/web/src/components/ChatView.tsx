@@ -390,6 +390,14 @@ import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import { resolveScrollToEndClearance } from "./composerFooterLayout";
 import { ChatHeader } from "./chat/ChatHeader";
 import { AgentWorkbench } from "./workbench/AgentWorkbench";
+import { ChatSplitter, EditorDock, ProjectExplorer } from "./workbench/EditorDock";
+import {
+  WorkbenchNavigation,
+  WorkbenchModeSwitch,
+  useWorkbenchMode,
+} from "./workbench/WorkbenchNavigation";
+import { resolveAppModelSelectionForInstance } from "../modelSelection";
+import { isProviderInstancePickerReady } from "../providerInstances";
 import { useSideChat } from "./chat/useSideChat";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { useOpenSurfaceInMainView } from "../hooks/useOpenSurfaceInMainView";
@@ -943,6 +951,11 @@ export default function ChatView(props: ChatViewProps) {
     return () => view.removeEventListener("dragend", clearWorkspaceFileDrag);
   }, [isWorkspaceFileDragActive, view]);
   const prefersPlanSidebarSheet = useRightPanelSheetLayout();
+  const navigation = use(WorkbenchNavigation);
+  const backgroundThread = use(BackgroundThreadContext);
+  const wideWindow = useMediaQuery({ min: 1000 });
+  const desktopWorkbench = wideWindow && !embedded && !poppedOut && navigation !== null;
+  const [chatWidth, setChatWidth] = useLocalStorage("ray:chat-width", 390, Schema.Number);
   const isMobileViewport = useMediaQuery("max-sm");
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
@@ -1384,12 +1397,21 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelState = poppedOut
     ? withoutConversationSurfaces(storedRightPanelState)
     : storedRightPanelState;
-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
+  const shouldUsePlanSidebarSheet =
+    !desktopWorkbench && prefersPlanSidebarSheet && rightPanelState.maximized !== true;
   const activeRightPanelSurface = rightPanelState.isOpen
     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
       null)
     : null;
   const diffOpen = activeRightPanelSurface?.kind === "diff";
+  const [codeMode, setCodeMode] = useWorkbenchMode({
+    thread: desktopWorkbench && !backgroundThread ? activeThreadKey : null,
+    surface: activeRightPanelSurface?.id ?? null,
+    reveal:
+      activeRightPanelSurface?.kind === "file" ? activeRightPanelSurface.revealRequestId : null,
+    terminal: terminalUiState.terminalOpen ? terminalUiState.activeTerminalId : null,
+  });
+  const chatFocused = desktopWorkbench && !codeMode;
   const activePreviewMiniPlayer = usePreviewMiniPlayerStore((state) =>
     selectThreadPreviewMiniPlayer(state.byThreadKey, activeThreadRef),
   );
@@ -1415,7 +1437,7 @@ export default function ChatView(props: ChatViewProps) {
   const rightPanelPresent = rightPanelPresence.present;
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
-  const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
+  const rightPanelControlsAtRoot = !chatFocused && rightPanelPresent && !shouldUsePlanSidebarSheet;
   // What the panel draws, which outlives `rightPanelState` while the panel animates closed.
   const renderedRightPanelState =
     rightPanelPresence.value !== null && poppedOut
@@ -1433,8 +1455,8 @@ export default function ChatView(props: ChatViewProps) {
   const canMaximizeRightPanel = rightPanelOpen;
   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
   const rightPanelMaximized =
-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
-  const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
+    !chatFocused && !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+  const inlineRightPanelOwnsTitleBar = !chatFocused && rightPanelOpen && !shouldUsePlanSidebarSheet;
   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
   const [chatCanvasStore] = useState(createChatCanvasStore);
 
@@ -2051,14 +2073,16 @@ export default function ChatView(props: ChatViewProps) {
   const [dockedDraftHeroThreadKey, setDockedDraftHeroThreadKey] = useState<string | null>(null);
   const draftHeroDockRequested =
     activeThreadKey !== null && dockedDraftHeroThreadKey === activeThreadKey;
-  const isDraftHeroState = resolveDraftHeroState({
-    isLocalDraftThread,
-    hasTimelineEntries: draftTimelineEntries.length > 0,
-    isWorking,
-    draftHeroDockRequested,
-    backgroundSubmissionPending,
-    hasWorktreeSetupCard: worktreeSetup !== null,
-  });
+  const isDraftHeroState =
+    !(desktopWorkbench && codeMode) &&
+    resolveDraftHeroState({
+      isLocalDraftThread,
+      hasTimelineEntries: draftTimelineEntries.length > 0,
+      isWorking,
+      draftHeroDockRequested,
+      backgroundSubmissionPending,
+      hasWorktreeSetupCard: worktreeSetup !== null,
+    });
   const {
     transitionGroupRef: draftHeroTransitionGroupRef,
     composerAnchorRef: draftHeroComposerAnchorRef,
@@ -2127,7 +2151,6 @@ export default function ChatView(props: ChatViewProps) {
   const filesMutationId =
     filesHead === null ? workspaceMutationId : `${workspaceMutationId ?? ""}:${filesHead}`;
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
-  const backgroundThread = use(BackgroundThreadContext);
   const ownerDocument = view.document;
   const scriptKeybindings =
     environmentById.get(environmentId)?.serverConfig?.keybindings ?? DEFAULT_RESOLVED_KEYBINDINGS;
@@ -2202,6 +2225,9 @@ export default function ChatView(props: ChatViewProps) {
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadWorktreePath = activeThread?.worktreePath ?? null;
   const activeWorkspaceRoot = activeThreadWorktreePath ?? activeProjectCwd ?? undefined;
+  const docked =
+    desktopWorkbench && activeProject !== null && activeThreadRef !== null && !!activeWorkspaceRoot;
+  const showEditor = docked && codeMode;
   const activeTerminalLaunchContext =
     terminalUiLaunchContext?.threadId === activeThreadId ? terminalUiLaunchContext : null;
   const liveIsGitRepo = gitStatusQuery.data?.isRepo;
@@ -4133,13 +4159,15 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
+      showTerminalControl={!chatFocused}
+      showRightPanelControl={!chatFocused}
       showThreadPanelControl={!inlineRightPanelOwnsTitleBar}
     />
   );
   const threadPanelHeaderControl = <ThreadPanelHeaderControl {...panelToggleControlProps} />;
   const panelLayoutControls = (
     <WorkspaceTitlebarControls
-      showMaximizeControl={!shouldUsePlanSidebarSheet}
+      showMaximizeControl={!chatFocused && !shouldUsePlanSidebarSheet}
       rightPanelOpen={rightPanelOpen}
       animationsActive={panelAnimationsActive}
       maximized={rightPanelMaximized}
@@ -4165,11 +4193,93 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const terminalDrawers = embedded ? null : (
+    <ChatTerminalDrawers
+      activeThreadKey={activeThreadKey}
+      activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
+      composerHeight={docked ? 0 : composerReservedHeight}
+      launchContext={activeTerminalLaunchContext ?? null}
+      onTerminalOpenChange={setTerminalOpenStable}
+      toggleShortcutLabel={toggleTerminalShortcutLabel ?? undefined}
+      splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
+      splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
+      newShortcutLabel={newTerminalShortcutLabel ?? undefined}
+      closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
+      keybindings={keybindings}
+      onAddTerminalContext={addTerminalContextToDraftStable}
+    />
+  );
+  const providerTabs =
+    desktopWorkbench && !isProviderSubagent ? (
+      <div className="ray-providers" role="group" aria-label={gt`Chat`}>
+        {(["codex", "claudeAgent"] as const).map((kind) => {
+          const selected = selectedProvider === kind;
+          const entry = selected
+            ? selectedProviderEntry
+            : providerInstanceEntries.find(
+                (item) => item.driverKind === kind && isProviderInstancePickerReady(item),
+              );
+          const model = entry
+            ? resolveAppModelSelectionForInstance(
+                entry.instanceId,
+                settings,
+                providerStatuses,
+                activeThread.modelSelection.instanceId === entry.instanceId
+                  ? activeThread.modelSelection.model
+                  : null,
+              )
+            : null;
+          const reason = entry && model ? getModelDisabledReason(entry.instanceId, model) : null;
+          const blocked =
+            !selected &&
+            (!entry ||
+              !model ||
+              !!reason ||
+              !canOperateThread ||
+              (!supportsProviderSwitchingViaHandoff &&
+                lockedProvider !== null &&
+                lockedProvider !== kind));
+          const label = kind === "codex" ? "Codex" : "Claude Code";
+          return (
+            <button
+              type="button"
+              key={kind}
+              aria-pressed={selected}
+              disabled={blocked}
+              aria-label={reason ? `${label} · ${reason}` : label}
+              onClick={() => {
+                if (entry && model && !selected && !blocked)
+                  onProviderModelSelectStable(entry.instanceId, model);
+              }}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+    ) : null;
+
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
+      data-ray-ide={showEditor ? "" : undefined}
+      data-ray-chat={chatFocused ? "" : undefined}
+      style={showEditor ? ({ "--ray-chat-width": `${chatWidth}px` } as CSSProperties) : undefined}
     >
+      {docked && !backgroundThread && (
+        <ProjectExplorer
+          cwd={activeWorkspaceRoot}
+          projectName={activeProject.title}
+          environmentId={activeThread.environmentId}
+          surface={activeRightPanelSurface}
+          onOpenFile={(path, mode) => {
+            setCodeMode(true);
+            openFileSurfaceStable(path, mode);
+          }}
+          workspaceMutationId={filesMutationId}
+        />
+      )}
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
@@ -4240,18 +4350,42 @@ export default function ChatView(props: ChatViewProps) {
 
         {!embedded && !poppedOut && (
           <AgentWorkbench
+            providerTabs={providerTabs}
+            chatFocused={chatFocused}
+            working={
+              isWorking &&
+              !backgroundThread &&
+              pendingApprovals.length === 0 &&
+              pendingUserInputs.length === 0 &&
+              providerStartingRun === null
+            }
+            modeSwitch={
+              docked ? (
+                <WorkbenchModeSwitch
+                  code={codeMode}
+                  change={(value) => {
+                    if (value) navigation.showFiles();
+                    else navigation.showThreads();
+                    setCodeMode(value);
+                  }}
+                />
+              ) : null
+            }
             activeKey={activeThreadKey}
             compact={isMobileViewport}
             filesAvailable={activeProject !== null && activeThreadRef !== null}
             diffAvailable={diffAvailable && activeThreadRef !== null}
             terminalAvailable={panelToggleControlProps.terminalAvailable}
-            filesOpen={activeRightPanelSurface?.kind === "files"}
+            filesOpen={docked ? navigation.filesVisible : activeRightPanelSurface?.kind === "files"}
             diffOpen={diffOpen}
             terminalOpen={terminalUiState.terminalOpen}
             onFiles={
-              activeRightPanelSurface?.kind === "files"
-                ? toggleRightPanelStable
-                : addFilesSurfaceStable
+              docked
+                ? () =>
+                    navigation.filesVisible ? navigation.showThreads() : navigation.showFiles()
+                : activeRightPanelSurface?.kind === "files"
+                  ? toggleRightPanelStable
+                  : addFilesSurfaceStable
             }
             onChanges={diffOpen ? toggleRightPanelStable : addDiffSurfaceStable}
             onTerminal={toggleTerminalVisibilityStable}
@@ -4894,108 +5028,113 @@ export default function ChatView(props: ChatViewProps) {
           </ThreadFindCanvas>
         </div>
 
-        {embedded ? null : (
-          <ChatTerminalDrawers
-            activeThreadKey={activeThreadKey}
-            activeTerminalOpen={Boolean(terminalUiState.terminalOpen)}
-            composerHeight={composerReservedHeight}
-            launchContext={activeTerminalLaunchContext ?? null}
-            onTerminalOpenChange={setTerminalOpenStable}
-            toggleShortcutLabel={toggleTerminalShortcutLabel ?? undefined}
-            splitShortcutLabel={splitTerminalShortcutLabel ?? undefined}
-            splitVerticalShortcutLabel={splitTerminalVerticalShortcutLabel ?? undefined}
-            newShortcutLabel={newTerminalShortcutLabel ?? undefined}
-            closeShortcutLabel={closeTerminalShortcutLabel ?? undefined}
-            keybindings={keybindings}
-            onAddTerminalContext={addTerminalContextToDraftStable}
-          />
-        )}
+        {docked ? null : terminalDrawers}
         {activeThreadRef && !embedded ? (
           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
         ) : null}
       </div>
 
-      {rightPanelPresent && activeThreadRef && !embedded ? (
-        <ChatRightPanel
-          ref={rightPanelTabsRef}
-          threadRef={activeThreadRef}
-          sheet={shouldUsePlanSidebarSheet}
-          workspaceLayoutElement={workspaceLayoutElement}
-          // `undefined` selects the hook's single app-wide key.
-          widthStorageKey={
-            settings.sharedPanelWidth ? undefined : `t3code:preview-panel-width:${activeThreadKey}`
-          }
-          sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
-          onCloseSheet={closePreviewPanelStable}
-          open={rightPanelOpen}
-          keybindings={keybindings}
-          getShortcutContext={getShortcutContextStable}
-          maximized={rightPanelMaximized}
-          layoutControls={
-            rightPanelOpen ? (
-              <div className="mr-px flex items-center gap-1">
-                <RightPanelMaximizeControl
-                  maximized={rightPanelMaximized}
-                  onToggle={toggleRightPanelMaximizedStable}
-                  shortcutLabel={rightPanelMaximizeShortcutLabel}
-                />
-                {panelToggleControls}
-              </div>
-            ) : null
-          }
-          surfaces={renderedRightPanelSurfaces}
-          selectionScope={activeThreadKey}
-          environmentId={activeThreadRef.environmentId}
-          activeSurfaceId={renderedRightPanelSurface?.id ?? null}
-          pendingSurfaceIds={pendingFileSurfaceIds}
-          terminalLabelsById={activeTerminalLabelsById}
-          onActivate={activateRightPanelSurfaceStable}
-          onKeepFile={keepFileSurfaceStable}
-          onCloseSurface={closeRightPanelSurfaceStable}
-          onCloseSelectedSurfaces={closeSelectedRightPanelSurfaces}
-          onOpenInMainView={openSurfaceInMainView}
-          onRenameDevice={(surfaceId, title) => {
-            if (activeThreadRef)
-              useRightPanelStore
-                .getState()
-                .renameDevice(
-                  activeThreadRef,
-                  surfaceId,
-                  title,
-                  messages(msg({ context: "a simulator or emulator" })`Device`),
-                );
-          }}
-          onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
-          onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
-          onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
-          onMoveSurfaces={moveRightPanelSurfacesStable}
-          onCopyFilePath={copyRightPanelFilePathStable}
-          onAddBrowser={() => createBrowserSurface()}
-          onAddBrowserInProfile={createBrowserSurfaceStable}
-          onDuplicateBrowser={duplicateBrowserSurfaceStable}
-          onAddTerminal={addTerminalSurfaceStable}
-          onAddDiff={addDiffSurfaceStable}
-          onAddFiles={addFilesSurfaceStable}
-          onAddPullRequest={addPullRequestSurfaceStable}
-          onAddPullRequests={addPullRequestsSurfaceStable}
-          onAddDevice={addDeviceSurfaceStable}
-          onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
-          onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
-          browserAvailable={canOperatePreview && browserAvailable}
-          terminalAvailable={activeProject !== null && canOperateTerminal}
-          diffAvailable={diffAvailable}
-          filesAvailable={activeProject !== null}
-          pullRequestAvailable={pullRequestSurfaceAvailable}
-          pullRequestsAvailable={linkedItemsSurfaceAvailable}
-          deviceAvailable={activeThreadRef !== null}
-          subagentsAvailable={subagentsSurfaceAvailable}
-          subagentsStatus={subagentsTabStatus}
-          sideChatAvailable={sideChat.available}
-          sideChatDisabledReason={sideChatDisabledReason}
-        >
-          {rightPanelContent}
-        </ChatRightPanel>
-      ) : null}
+      {showEditor && !rightPanelMaximized && (
+        <ChatSplitter width={chatWidth} change={setChatWidth} />
+      )}
+      <EditorDock
+        enabled={docked}
+        hidden={chatFocused}
+        maximized={rightPanelMaximized}
+        terminal={terminalDrawers}
+        terminalOpen={terminalUiState.terminalOpen}
+        onTerminal={toggleTerminalVisibilityStable}
+        canUseTerminal={canOperateTerminal}
+        projectName={activeProject?.title ?? ""}
+        hasTabs={rightPanelState.surfaces.length > 0}
+        onRestore={toggleRightPanelStable}
+        panel={
+          rightPanelPresent && activeThreadRef && !embedded ? (
+            <ChatRightPanel
+              docked={docked}
+              ref={rightPanelTabsRef}
+              threadRef={activeThreadRef}
+              sheet={shouldUsePlanSidebarSheet}
+              workspaceLayoutElement={workspaceLayoutElement}
+              // `undefined` selects the hook's single app-wide key.
+              widthStorageKey={
+                settings.sharedPanelWidth
+                  ? undefined
+                  : `t3code:preview-panel-width:${activeThreadKey}`
+              }
+              sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
+              onCloseSheet={closePreviewPanelStable}
+              open={rightPanelOpen}
+              keybindings={keybindings}
+              getShortcutContext={getShortcutContextStable}
+              maximized={rightPanelMaximized}
+              layoutControls={
+                rightPanelOpen && !docked ? (
+                  <div className="mr-px flex items-center gap-1">
+                    <RightPanelMaximizeControl
+                      maximized={rightPanelMaximized}
+                      onToggle={toggleRightPanelMaximizedStable}
+                      shortcutLabel={rightPanelMaximizeShortcutLabel}
+                    />
+                    {panelToggleControls}
+                  </div>
+                ) : null
+              }
+              surfaces={renderedRightPanelSurfaces}
+              selectionScope={activeThreadKey}
+              environmentId={activeThreadRef.environmentId}
+              activeSurfaceId={renderedRightPanelSurface?.id ?? null}
+              pendingSurfaceIds={pendingFileSurfaceIds}
+              terminalLabelsById={activeTerminalLabelsById}
+              onActivate={activateRightPanelSurfaceStable}
+              onKeepFile={keepFileSurfaceStable}
+              onCloseSurface={closeRightPanelSurfaceStable}
+              onCloseSelectedSurfaces={closeSelectedRightPanelSurfaces}
+              onOpenInMainView={openSurfaceInMainView}
+              onRenameDevice={(surfaceId, title) => {
+                if (activeThreadRef)
+                  useRightPanelStore
+                    .getState()
+                    .renameDevice(
+                      activeThreadRef,
+                      surfaceId,
+                      title,
+                      messages(msg({ context: "a simulator or emulator" })`Device`),
+                    );
+              }}
+              onCloseOtherSurfaces={closeOtherRightPanelSurfacesStable}
+              onCloseSurfacesToRight={closeRightPanelSurfacesToRightStable}
+              onCloseAllSurfaces={closeAllRightPanelSurfacesStable}
+              onMoveSurfaces={moveRightPanelSurfacesStable}
+              onCopyFilePath={copyRightPanelFilePathStable}
+              onAddBrowser={() => createBrowserSurface()}
+              onAddBrowserInProfile={createBrowserSurfaceStable}
+              onDuplicateBrowser={duplicateBrowserSurfaceStable}
+              onAddTerminal={addTerminalSurfaceStable}
+              onAddDiff={addDiffSurfaceStable}
+              onAddFiles={docked ? () => navigation.showFiles(true) : addFilesSurfaceStable}
+              onAddPullRequest={addPullRequestSurfaceStable}
+              onAddPullRequests={addPullRequestsSurfaceStable}
+              onAddDevice={addDeviceSurfaceStable}
+              onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
+              onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
+              browserAvailable={canOperatePreview && browserAvailable}
+              terminalAvailable={activeProject !== null && canOperateTerminal}
+              diffAvailable={diffAvailable}
+              filesAvailable={activeProject !== null}
+              pullRequestAvailable={pullRequestSurfaceAvailable}
+              pullRequestsAvailable={linkedItemsSurfaceAvailable}
+              deviceAvailable={activeThreadRef !== null}
+              subagentsAvailable={subagentsSurfaceAvailable}
+              subagentsStatus={subagentsTabStatus}
+              sideChatAvailable={sideChat.available}
+              sideChatDisabledReason={sideChatDisabledReason}
+            >
+              {rightPanelContent}
+            </ChatRightPanel>
+          ) : null
+        }
+      />
 
       <RevertConfirmHost
         threadKey={routeThreadKey}

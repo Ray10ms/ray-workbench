@@ -7,7 +7,7 @@ import {
   TerminalIcon,
   WorkflowIcon,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { textDirection } from "../../textDirection";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -16,6 +16,10 @@ import { InlineButton } from "../ui/button";
 import { agentGroup, agentSummary, type AgentFilter, type AgentRow } from "./agentRows";
 
 export interface WorkbenchTools {
+  providerTabs?: ReactNode;
+  modeSwitch?: ReactNode;
+  chatFocused?: boolean;
+  working?: boolean;
   activeKey: string | null;
   filesAvailable: boolean;
   diffAvailable: boolean;
@@ -43,6 +47,36 @@ interface BoardProps extends WorkbenchTools {
 }
 
 const pageSize = 24;
+
+export function WorkingAgent() {
+  const gt = useGT();
+  return (
+    <span role="status" className="ray-working">
+      <svg aria-hidden viewBox="0 0 32 28" width="30" height="26" fill="none">
+        <g className="ray-bot">
+          <path
+            d="M16 10V6m-10 9H4v5h2m20-5h2v5h-2"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <rect x="6" y="9" width="20" height="16" rx="6" fill="currentColor" />
+          <rect x="8.5" y="12" width="15" height="10" rx="4" fill="var(--sidebar)" />
+          <g className="ray-eyes" fill="currentColor">
+            <rect x="12" y="15" width="2.5" height="4.5" rx="1.25" />
+            <rect x="17.5" y="15" width="2.5" height="4.5" rx="1.25" />
+          </g>
+          <circle cx="16" cy="5" r="2" fill="currentColor" />
+        </g>
+        <g className="ray-sparks" fill="currentColor">
+          <path d="M6 1 7 4 10 5 7 6 6 9 5 6 2 5 5 4Z" />
+          <path d="M25 0 26 3 29 4 26 5 25 8 24 5 21 4 24 3Z" />
+        </g>
+      </svg>
+      <span>{gt`Working`}</span>
+    </span>
+  );
+}
 
 export function AgentBoard(props: BoardProps) {
   const gt = useGT();
@@ -87,10 +121,20 @@ export function AgentBoard(props: BoardProps) {
       aria-label={gt`Agent dashboard`}
       className="@container shrink-0 border-y border-border bg-sidebar text-xs text-foreground"
     >
+      {!props.chatFocused && props.modeSwitch && (
+        <div className="ray-code-tools">
+          {props.providerTabs}
+          {props.modeSwitch}
+        </div>
+      )}
+      {!props.chatFocused && !props.modeSwitch && props.providerTabs}
       <div className="flex min-h-8 items-center gap-1 overflow-x-auto px-2 @lg:px-4">
+        {props.chatFocused && props.providerTabs}
+        {props.working && <WorkingAgent />}
         <button
           type="button"
-          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-1 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm px-1 font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[chat=true]:ml-auto"
+          data-chat={props.chatFocused}
           aria-expanded={props.expanded}
           aria-controls={listId}
           onClick={() => props.onExpand(!props.expanded)}
@@ -113,28 +157,32 @@ export function AgentBoard(props: BoardProps) {
             )}
           </div>
         )}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
-          {tools.map(([Icon, label, open, available, onToggle]) => (
-            <SharedTooltipTrigger
-              key={label}
-              label={label}
-              side="bottom"
-              render={
-                <Toggle
-                  variant="ghost"
-                  size="compact"
-                  aria-label={label}
-                  pressed={open}
-                  disabled={!available}
-                  onPressedChange={onToggle}
-                />
-              }
-            >
-              <Icon aria-hidden className="size-3.5" />
-              <span className="hidden @md:inline">{label}</span>
-            </SharedTooltipTrigger>
-          ))}
-        </div>
+        {props.chatFocused ? (
+          props.modeSwitch
+        ) : (
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            {tools.map(([Icon, label, open, available, onToggle]) => (
+              <SharedTooltipTrigger
+                key={label}
+                label={label}
+                side="bottom"
+                render={
+                  <Toggle
+                    variant="ghost"
+                    size="compact"
+                    aria-label={label}
+                    pressed={open}
+                    disabled={!available}
+                    onPressedChange={onToggle}
+                  />
+                }
+              >
+                <Icon aria-hidden className="size-3.5" />
+                <span className="hidden @md:inline">{label}</span>
+              </SharedTooltipTrigger>
+            ))}
+          </div>
+        )}
       </div>
       <div hidden={!props.expanded} id={listId}>
         <div
