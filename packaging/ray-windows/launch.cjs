@@ -82,20 +82,20 @@ function providerEnv() {
 
 // An app-server restart can also end the user's sync process. Only resume
 // installed startup entries; each helper holds its own single-instance lock.
-function resumeSync() {
+function resumeHelper(folder, name, shortcut, argument = "") {
   const state = path.dirname(data);
-  const directory = path.join(state, "Monitor");
-  const script = path.join(directory, "mirror.py");
+  const directory = path.join(state, folder);
+  const script = path.join(directory, name);
   if (!fs.existsSync(script) || fs.existsSync(path.join(directory, "pause"))) return;
   try {
     const python = powershell(
-      "$p = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ray Workbench - Sinkronisasi Laptop.lnk'; " +
+      `$p = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ray Workbench - ${shortcut}.lnk'; ` +
         "if (Test-Path -LiteralPath $p) { " +
         "$s = (New-Object -ComObject WScript.Shell).CreateShortcut($p); " +
-        "if ($s.Arguments -eq ('-I \"' + (Join-Path $env:LOCALAPPDATA 'RayWorkbench\\Monitor\\mirror.py') + '\" --loop')) { $s.TargetPath } }",
+        `if ($s.Arguments -eq ('-I "' + (Join-Path $env:LOCALAPPDATA 'RayWorkbench\\${folder}\\${name}') + '"${argument ? " " + argument : ""}')) { $s.TargetPath } }`,
     );
     if (!path.isAbsolute(python) || path.basename(python).toLowerCase() !== "pythonw.exe") return;
-    const sync = spawn(python, ["-I", script, "--loop"], {
+    const sync = spawn(python, argument ? ["-I", script, argument] : ["-I", script], {
       cwd: directory,
       detached: true,
       windowsHide: true,
@@ -104,7 +104,7 @@ function resumeSync() {
     sync.on("error", () => {});
     sync.unref();
   } catch {
-    // Offline sync is optional. It must never prevent the local UI from opening.
+    // The local UI stays available even if a helper is not installed.
   }
 }
 
@@ -137,7 +137,10 @@ async function main() {
     );
     return console.log("Server Ray Workbench sudah dihentikan.");
   }
-  if (command === "ensure") resumeSync();
+  if (command === "ensure") {
+    resumeHelper("Monitor", "mirror.py", "Sinkronisasi Laptop", "--loop");
+    resumeHelper("Live", "live.py", "Koneksi VPS");
+  }
   if (state && (await healthy())) return console.log("READY " + state.pid);
   if (command === "check") throw Error("Ray Workbench belum aktif.");
   let child;
