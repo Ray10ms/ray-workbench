@@ -5,6 +5,7 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
+import { ChevronDownIcon } from "lucide-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -4209,16 +4210,48 @@ export default function ChatView(props: ChatViewProps) {
       onAddTerminalContext={addTerminalContextToDraftStable}
     />
   );
+  const compactProviderTabs = !wideWindow && !embedded && !poppedOut;
+  const pickerDisabled =
+    !canOperateThread ||
+    activeEnvironmentUnavailable ||
+    isSendBusy ||
+    !providerInstanceEntries.length;
   const providerTabs =
-    desktopWorkbench && !isProviderSubagent ? (
-      <div className="ray-providers" role="group" aria-label={gt`Chat`}>
-        {(["codex", "claudeAgent"] as const).map((kind) => {
-          const selected = selectedProvider === kind;
-          const entry = selected
-            ? selectedProviderEntry
-            : providerInstanceEntries.find(
-                (item) => item.driverKind === kind && isProviderInstancePickerReady(item),
-              );
+    (desktopWorkbench || compactProviderTabs) && !isProviderSubagent ? (
+      <div
+        className={cn(
+          "ray-providers",
+          compactProviderTabs && "min-h-11 overflow-x-auto [scrollbar-width:none]",
+        )}
+        role="group"
+        aria-label={gt`Chat`}
+      >
+        {[
+          ...(["codex", "claudeAgent"] as const).map((kind) => ({
+            key: kind,
+            label: kind === "codex" ? "Codex" : "Claude Code",
+            selected: selectedProvider === kind,
+            entry:
+              selectedProvider === kind
+                ? selectedProviderEntry
+                : providerInstanceEntries.find(
+                    (item) => item.driverKind === kind && isProviderInstancePickerReady(item),
+                  ),
+          })),
+          ...(compactProviderTabs
+            ? providerInstanceEntries
+                .filter(
+                  (item) =>
+                    item.driverKind === "acpRegistry" && isProviderInstancePickerReady(item),
+                )
+                .map((entry) => ({
+                  key: `acp:${entry.instanceId}`,
+                  label: entry.displayName,
+                  selected: activeProviderInstanceId === entry.instanceId,
+                  entry,
+                }))
+            : []),
+        ].map(({ key, label, selected, entry }) => {
           const model = entry
             ? resolveAppModelSelectionForInstance(
                 entry.instanceId,
@@ -4231,31 +4264,46 @@ export default function ChatView(props: ChatViewProps) {
             : null;
           const reason = entry && model ? getModelDisabledReason(entry.instanceId, model) : null;
           const blocked =
-            !selected &&
-            (!entry ||
-              !model ||
-              !!reason ||
-              !canOperateThread ||
-              (!supportsProviderSwitchingViaHandoff &&
-                lockedProvider !== null &&
-                lockedProvider !== kind));
-          const label = kind === "codex" ? "Codex" : "Claude Code";
+            (compactProviderTabs && pickerDisabled) ||
+            (!selected &&
+              (!entry ||
+                !model ||
+                !!reason ||
+                !canOperateThread ||
+                (modelPickerLockedProvider !== null &&
+                  modelPickerLockedProvider !== entry.driverKind)));
           return (
             <button
               type="button"
-              key={kind}
+              key={key}
               aria-pressed={selected}
               disabled={blocked}
               aria-label={reason ? `${label} · ${reason}` : label}
               onClick={() => {
-                if (entry && model && !selected && !blocked)
-                  onProviderModelSelectStable(entry.instanceId, model);
+                if (blocked) return;
+                if (selected && compactProviderTabs) composerRef.current?.openModelPicker();
+                if (entry && model && !selected)
+                  onProviderModelSelectStable(entry.instanceId, model, {
+                    focusComposer: !compactProviderTabs,
+                  });
               }}
             >
               {label}
             </button>
           );
         })}
+        {compactProviderTabs && (
+          <button
+            type="button"
+            className="sticky end-0 ms-auto flex shrink-0 items-center gap-1 bg-sidebar ps-2"
+            aria-label={gt`Choose model`}
+            disabled={pickerDisabled}
+            onClick={() => composerRef.current?.openModelPicker()}
+          >
+            {gt`Model`}
+            <ChevronDownIcon className="size-3.5" aria-hidden />
+          </button>
+        )}
       </div>
     ) : null;
 
