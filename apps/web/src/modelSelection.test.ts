@@ -10,6 +10,10 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
+import {
+  getDisplayModelName,
+  getTriggerDisplayModelName,
+} from "./components/chat/providerIconUtils";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
 import { NO_PROVIDER_MODEL_SELECTION, providerInstanceEntriesFor } from "./providerInstances";
 import { resolveModelPickerSelectedModel } from "./components/chat/ModelPickerContent";
@@ -72,6 +76,16 @@ function settingsWithProviderInstances(): UnifiedSettings {
 }
 
 describe("instance-scoped model selection", () => {
+  it("distinguishes Hermes model variants in the list and on the selected model button", () => {
+    for (const id of ["gpt-6.3-astra", "gpt-6.3-astra-900k", "gpt-6.1-terra"]) {
+      const model = { slug: `openai-codex:${id}`, name: `ChatGPT or Codex Subscription · ${id}` };
+      expect(getDisplayModelName(model)).toBe(id);
+      expect(getTriggerDisplayModelName(model, ProviderDriverKind.make("acpRegistry"))).toBe(id);
+      expect(getDisplayModelName({ ...model, name: "Custom label" })).toBe("Custom label");
+      expect(getDisplayModelName({ ...model, slug: id })).toBe(model.name);
+    }
+  });
+
   it("falls back when the selected model is hidden", () => {
     const providers = [
       provider({

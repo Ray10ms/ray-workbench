@@ -32,6 +32,13 @@ export function getDisplayModelName(
   options?: { preferShortName?: boolean },
 ): string {
   const name = options?.preferShortName && model.shortName ? model.shortName : model.name;
+  // Hermes prefixes every Codex model with the same subscription label. In
+  // narrow pickers that hides the entire model name, including the variant.
+  const prefix = "openai-codex:";
+  if (model.slug.startsWith(prefix)) {
+    const id = model.slug.slice(prefix.length);
+    if (id && name === `ChatGPT or Codex Subscription · ${id}`) return id;
+  }
   return stripLeadingQualifier(name, model.subProvider);
 }
 
