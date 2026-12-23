@@ -70,9 +70,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
         iconClassName="size-4"
         indicatorBackground="var(--popover)"
       />
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
+      <div className="flex min-w-0 flex-1 items-center gap-1 text-left sm:gap-2">
         <div
-          className="min-w-0 truncate text-sm font-normal leading-snug"
+          className="min-w-0 truncate text-sm font-normal leading-snug max-sm:tracking-tight"
           // Names the row in full on hover only when it is cut off.
           onPointerEnter={(event) => {
             const name = event.currentTarget;
