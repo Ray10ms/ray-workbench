@@ -1,6 +1,6 @@
 # Ray Cloud
 
-The web client uses the paired **Ray VPS → Hermes** project for Home and global New. An explicit project action can still start a session on **Ray Laptop**. A project name or server label change affects that selection. Existing sessions and unsent drafts stay where they were created.
+Home and global New open **Ray VPS → Ray Cloud**. The client identifies the shared folder by its mount path on Ray VPS, falling back to a unique project named Ray Cloud if the path changes. Hermes remains the agent name. An explicit project action can still start a session on **Ray Laptop**. Existing sessions and unsent drafts stay where they were created.
 
 ## What runs on the VPS
 

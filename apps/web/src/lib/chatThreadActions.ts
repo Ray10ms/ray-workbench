@@ -21,7 +21,11 @@ interface ThreadContextLike {
   projectId: ProjectId;
 }
 
-export const WORKBENCH_HOME = { environment: "Ray VPS", project: "Hermes" } as const;
+export const WORKBENCH_HOME = {
+  environment: "Ray VPS",
+  project: "Ray Cloud",
+  workspaceRoot: "/var/lib/ray-workbench/projects/Hermes",
+} as const;
 
 /** A missing pairing keeps the normal picker. A known but unavailable VPS must never fall back to the laptop. */
 export function resolveWorkbenchHomeProject(input: {
@@ -34,15 +38,21 @@ export function resolveWorkbenchHomeProject(input: {
   );
   if (!vps) return null;
   if (duplicate || !input.canStart(vps.environmentId)) return "unavailable";
-  return (
-    input.projects.find(
-      (project) =>
-        project.environmentId === vps.environmentId &&
-        !project.isScratch &&
-        project.archivedAt == null &&
-        project.title === WORKBENCH_HOME.project,
-    ) ?? "unavailable"
+  const available = input.projects.filter(
+    (project) =>
+      project.environmentId === vps.environmentId &&
+      !project.isScratch &&
+      project.archivedAt == null,
   );
+  // The shared mount stays in place when the project is renamed.
+  const mounted = available.find(
+    (project) => project.workspaceRoot === WORKBENCH_HOME.workspaceRoot,
+  );
+  if (mounted) return mounted;
+  const [named, ambiguous] = available.filter(
+    (project) => project.title === WORKBENCH_HOME.project,
+  );
+  return named && !ambiguous ? named : "unavailable";
 }
 
 interface NewThreadHandler {

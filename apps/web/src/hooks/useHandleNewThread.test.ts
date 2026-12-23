@@ -381,7 +381,7 @@ describe("default project selection", () => {
     const projects = [laptop, vps].map(({ environmentId }) => ({
       environmentId,
       id: "shared" as ProjectId,
-      title: "Hermes",
+      title: "Ray Cloud",
       workspaceRoot: "/shared",
       defaultModelSelection: null,
       scripts: [],
@@ -390,6 +390,18 @@ describe("default project selection", () => {
     }));
     const input = { environments: [laptop, vps], projects, canStart: () => true };
     expect(resolveWorkbenchHomeProject(input)).toBe(projects[1]);
+    const mounted = {
+      ...projects[1]!,
+      id: "mounted" as ProjectId,
+      title: "Hermes",
+      workspaceRoot: "/var/lib/ray-workbench/projects/Hermes",
+    };
+    expect(resolveWorkbenchHomeProject({ ...input, projects: [...projects, mounted] })).toBe(
+      mounted,
+    );
+    expect(resolveWorkbenchHomeProject({ ...input, projects: [...projects, projects[1]!] })).toBe(
+      "unavailable",
+    );
     expect(resolveWorkbenchHomeProject({ ...input, environments: [laptop] })).toBeNull();
     expect(
       resolveWorkbenchHomeProject({ ...input, canStart: (id) => id === laptop.environmentId }),

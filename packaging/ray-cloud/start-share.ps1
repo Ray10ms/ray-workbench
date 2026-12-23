@@ -10,7 +10,7 @@ $folderLink = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'Ray 
 $open = $ws.CreateShortcut($folderLink)
 if ((Test-Path -LiteralPath $folderLink) -and $open.TargetPath -ne $folder) { throw 'Shortcut already in use' }
 $open.TargetPath = $folder
-$open.Description = 'Folder bersama untuk proyek Hermes di Ray VPS'
+$open.Description = 'Folder bersama untuk proyek Ray Cloud di Ray VPS'
 $open.Save()
 $path = Join-Path ([Environment]::GetFolderPath('Startup')) 'Ray Workbench - Ray Cloud.lnk'
 $link = $ws.CreateShortcut($path)
@@ -19,6 +19,6 @@ if ((Test-Path -LiteralPath $path) -and $link.Arguments -ne $arguments) { throw 
 $link.TargetPath = (Get-Command pythonw.exe).Source
 $link.Arguments = $arguments
 $link.WorkingDirectory = $base
-$link.Description = 'Sinkronkan folder Ray Cloud dengan proyek Hermes di Ray VPS'
+$link.Description = 'Sinkronkan folder Ray Cloud dengan proyek Ray Cloud di Ray VPS'
 $link.Save()
 Start-Process -FilePath $link.TargetPath -ArgumentList $arguments -WorkingDirectory $base -WindowStyle Hidden
