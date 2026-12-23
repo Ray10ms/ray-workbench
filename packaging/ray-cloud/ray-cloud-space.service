@@ -1,0 +1,12 @@
+[Unit]
+Description=Shared Ray Workbench project for Hermes and Claude Code
+After=local-fs.target
+Before=ray-workbench.service ray-hermes-acp.socket
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/ray-cloud/mount-space.py
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -25,7 +25,7 @@ import {
 import { createScratchProjectActions } from "../hooks/useScratchProject";
 import { getClientSettings } from "../hooks/useSettings";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
-import { readNewThreadProjectRef } from "../lib/newThreadProject";
+import { readNewThreadProjectRef, startWorkbenchThread } from "../lib/newThreadProject";
 import {
   pickableProjectGroups,
   selectProjectGroupingSettings,
@@ -173,6 +173,14 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         const { activeThread, activeDraftThread } = readThreadContext();
         const visibleGroups = pickableProjectGroups(groups);
         const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
+        if (
+          !hasEnvironmentFilter &&
+          (settings.boringSidebarEnabled || scopeKeys.length === 0) &&
+          startWorkbenchThread(handleNewThread, activeThread ?? activeDraftThread)
+        ) {
+          claim(event);
+          return;
+        }
         const scopedProjectRef = resolveScopedNewThreadProjectRef({
           shiftKey: false,
           scopedProjectGroups:

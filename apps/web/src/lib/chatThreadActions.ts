@@ -1,5 +1,8 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/shell";
 import type {
   EnvironmentId,
   ModelSelection,
@@ -16,6 +19,30 @@ type ComposerModelSelectionState = Pick<
 interface ThreadContextLike {
   environmentId: EnvironmentId;
   projectId: ProjectId;
+}
+
+export const WORKBENCH_HOME = { environment: "Ray VPS", project: "Hermes" } as const;
+
+/** A missing pairing keeps the normal picker. A known but unavailable VPS must never fall back to the laptop. */
+export function resolveWorkbenchHomeProject(input: {
+  environments: readonly { environmentId: EnvironmentId; label: string }[];
+  projects: readonly EnvironmentProject[];
+  canStart: (environmentId: EnvironmentId) => boolean;
+}): EnvironmentProject | "unavailable" | null {
+  const [vps, duplicate] = input.environments.filter(
+    ({ label }) => label === WORKBENCH_HOME.environment,
+  );
+  if (!vps) return null;
+  if (duplicate || !input.canStart(vps.environmentId)) return "unavailable";
+  return (
+    input.projects.find(
+      (project) =>
+        project.environmentId === vps.environmentId &&
+        !project.isScratch &&
+        project.archivedAt == null &&
+        project.title === WORKBENCH_HOME.project,
+    ) ?? "unavailable"
+  );
 }
 
 interface NewThreadHandler {

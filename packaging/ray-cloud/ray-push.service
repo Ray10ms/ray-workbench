@@ -1,0 +1,31 @@
+[Unit]
+Description=Ray Workbench private Android alerts
+Wants=ray-events.service
+After=ray-events.service network.target
+
+[Service]
+User=raypush
+Group=raypush
+EnvironmentFile=/etc/ray-push.conf
+ExecStart=/opt/ray-push/venv/bin/python -I /opt/ray-push/push.py
+StateDirectory=ray-push
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+MemoryMax=120M
+CPUQuota=25%
+TasksMax=24
+Restart=on-failure
+RestartSec=8
+
+[Install]
+WantedBy=multi-user.target

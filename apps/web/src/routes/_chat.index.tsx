@@ -1,6 +1,8 @@
 import { workspaceAreaProps } from "../lib/workspaceFocus";
-import { readNewThreadProjectRef } from "../lib/newThreadProject";
+import { WORKBENCH_HOME } from "../lib/chatThreadActions";
+import { readNewThreadProjectRef, workbenchHomeProjectAtom } from "../lib/newThreadProject";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
+import { useAtomValue } from "@effect/atom-react";
 import { deadlineAfter } from "@t3tools/client-runtime/clock";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
@@ -8,6 +10,7 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
+import { openCommandPalette } from "../commandPaletteBus";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { Button } from "../components/ui/button";
 import { HostedEmptyState } from "../components/HostedEmptyState";
@@ -36,10 +39,10 @@ function ChatIndexRouteView() {
   const { authGateState } = Route.useRouteContext();
   const { environments, isReady } = useEnvironments();
 
-  if (authGateState.status === "hosted-static") {
-    if (!isReady) return null;
-    if (environments.length === 0) return <HostedEmptyState />;
-  }
+  // Discover paired machines before a cached laptop project can win the startup race.
+  if (!isReady) return null;
+  if (authGateState.status === "hosted-static" && environments.length === 0)
+    return <HostedEmptyState />;
 
   return <IndexDraftLanding />;
 }
@@ -68,29 +71,31 @@ function IndexDraftLanding() {
     !primaryHasSnapshot &&
     (starting || phase === "connected") &&
     expectsPrimaryEnvironment();
-  const timedOut = useDeadlinePassed(waitingForPrimary ? deadline : null);
-
-  const homeProject = pickHomeProject({
-    projects,
-    threads,
-    connectedEnvironmentIds: connected,
-    primary,
-  });
-  const mostRecentProject = waitingForPrimary && !timedOut ? null : homeProject;
+  const workbenchProject = useAtomValue(workbenchHomeProjectAtom);
+  const waitingForVps = workbenchProject === "unavailable";
+  const timedOut = useDeadlinePassed(waitingForVps || waitingForPrimary ? deadline : null);
+  const homeProject =
+    workbenchProject ??
+    pickHomeProject({ projects, threads, connectedEnvironmentIds: connected, primary });
+  const target =
+    homeProject === "unavailable" || (workbenchProject === null && waitingForPrimary && !timedOut)
+      ? null
+      : homeProject;
   const attempt = startState.retryRequest;
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the home draft and navigates to it while still on the index
   useEffect(() => {
     // Starting a draft after the user has left would replace the page they picked.
-    if (mostRecentProject === null || startedAttemptRef.current === attempt || !isStillOnIndex()) {
+    if (target === null || startedAttemptRef.current === attempt || !isStillOnIndex()) {
       return;
     }
-    const projectRef = scopeProjectRef(mostRecentProject.environmentId, mostRecentProject.id);
+    const projectRef = scopeProjectRef(target.environmentId, target.id);
     if (readProject(projectRef) === null) {
       return;
     }
     startedAttemptRef.current = attempt;
-    void handleNewThread(readNewThreadProjectRef(projectRef), { replace: true })
+    const ref = workbenchProject === null ? readNewThreadProjectRef(projectRef) : projectRef;
+    void handleNewThread(ref, { replace: true })
       .then((opened) => {
         if (opened === null) {
           setStartState((state) => ({ ...state, retryRequest: state.retryRequest + 1 }));
@@ -99,9 +104,10 @@ function IndexDraftLanding() {
       .catch(() => {
         setStartState((state) => ({ ...state, failed: true }));
       });
-  }, [attempt, handleNewThread, mostRecentProject]);
+  }, [attempt, handleNewThread, target, workbenchProject]);
 
-  if (mostRecentProject !== null) {
+  if (waitingForVps) return timedOut ? <DraftStartError /> : null;
+  if (target !== null) {
     return startState.failed ? (
       <DraftStartError
         onRetry={() => {
@@ -117,7 +123,7 @@ function IndexDraftLanding() {
   return bootstrapped ? <NoProjectsHero /> : null;
 }
 
-function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
+function DraftStartError({ onRetry }: { readonly onRetry?: () => void }) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt({ context: "the home screen" })`Home`);
   return (
@@ -133,13 +139,25 @@ function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {
             <T>Couldn’t start a new thread</T>
           </EmptyTitle>
           <EmptyDescription>
-            <T>The project is still available. Try opening the draft again.</T>
+            {onRetry ? (
+              <T>The project is still available. Try opening the draft again.</T>
+            ) : (
+              <>
+                {WORKBENCH_HOME.environment} · {WORKBENCH_HOME.project}
+              </>
+            )}
           </EmptyDescription>
           <div className="mt-5 flex justify-center">
-            <Button size="sm" onClick={onRetry}>
-              <RefreshIcon size="md" />
-              <T>Try again</T>
-            </Button>
+            {onRetry ? (
+              <Button size="sm" onClick={onRetry}>
+                <RefreshIcon size="md" />
+                <T>Try again</T>
+              </Button>
+            ) : (
+              <Button size="sm" onClick={() => openCommandPalette({ open: "new-thread-in" })}>
+                {gt`Choose a project`}
+              </Button>
+            )}
           </div>
         </EmptyHeader>
       </Empty>

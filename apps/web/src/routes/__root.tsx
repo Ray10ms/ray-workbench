@@ -65,6 +65,7 @@ import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedProm
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useAtomValue } from "@effect/atom-react";
 import { appAtomRegistry } from "../rpc/atomRegistry";
+import { workbenchHomeProjectAtom } from "../lib/newThreadProject";
 import { primaryServerConfigAtom, primaryServerWelcomeAtom } from "../state/server";
 import { readProject } from "../state/entities";
 
@@ -421,7 +422,11 @@ function EventRouter({
       if (readPathname() !== "/") {
         return;
       }
-      if (skipInitialBootstrapNavigationRef.current) {
+      // Home waits for the paired VPS. A local welcome can arrive before its first snapshot.
+      if (
+        skipInitialBootstrapNavigationRef.current ||
+        appAtomRegistry.get(workbenchHomeProjectAtom) !== null
+      ) {
         skipInitialBootstrapNavigationRef.current = false;
         handledBootstrapThreadIdRef.current = payload.bootstrapThreadId;
         return;

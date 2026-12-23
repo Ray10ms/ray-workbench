@@ -1,0 +1,26 @@
+[Unit]
+Description=Ray Workbench private task status
+After=ray-workbench.service
+
+[Service]
+User=rayworkbench
+Group=raypush
+ExecStart=/usr/bin/python3 -I /opt/ray-push/events.py
+RuntimeDirectory=ray-events
+RuntimeDirectoryMode=0750
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryMax=80M
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

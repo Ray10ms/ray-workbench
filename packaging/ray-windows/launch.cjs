@@ -140,6 +140,7 @@ async function main() {
   if (command === "ensure") {
     resumeHelper("Monitor", "mirror.py", "Sinkronisasi Laptop", "--loop");
     resumeHelper("Live", "live.py", "Koneksi VPS");
+    resumeHelper("Share", "share.py", "Ray Cloud", "--loop");
   }
   if (state && (await healthy())) return console.log("READY " + state.pid);
   if (command === "check") throw Error("Ray Workbench belum aktif.");

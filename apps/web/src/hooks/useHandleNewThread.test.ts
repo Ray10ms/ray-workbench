@@ -279,6 +279,7 @@ vi.mock("../uiStateStore", () => ({
 vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
 
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
+import { resolveWorkbenchHomeProject } from "../lib/chatThreadActions";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
 
 describe.each([
@@ -374,6 +375,31 @@ describe("useNewThreadHandler with a thread group", () => {
 });
 
 describe("default project selection", () => {
+  it("reserves global drafts for the paired VPS even when a laptop project has the same name", () => {
+    const laptop = { environmentId: "local" as EnvironmentId, label: "Ray Laptop" };
+    const vps = { environmentId: "remote" as EnvironmentId, label: "Ray VPS" };
+    const projects = [laptop, vps].map(({ environmentId }) => ({
+      environmentId,
+      id: "shared" as ProjectId,
+      title: "Hermes",
+      workspaceRoot: "/shared",
+      defaultModelSelection: null,
+      scripts: [],
+      createdAt: "2026-11-09T00:00:00.000Z",
+      updatedAt: "2026-11-09T00:00:00.000Z",
+    }));
+    const input = { environments: [laptop, vps], projects, canStart: () => true };
+    expect(resolveWorkbenchHomeProject(input)).toBe(projects[1]);
+    expect(resolveWorkbenchHomeProject({ ...input, environments: [laptop] })).toBeNull();
+    expect(
+      resolveWorkbenchHomeProject({ ...input, canStart: (id) => id === laptop.environmentId }),
+    ).toBe("unavailable");
+    expect(resolveWorkbenchHomeProject({ ...input, projects: projects.slice(0, 1) })).toBe(
+      "unavailable",
+    );
+    expect(resolveWorkbenchHomeProject({ ...input, environments: [vps, vps] })).toBe("unavailable");
+  });
+
   it("prefers the last used project in its environment and falls back when unavailable", () => {
     const projects = [
       { id: "project", environmentId: "first", workspaceRoot: "/first" },
